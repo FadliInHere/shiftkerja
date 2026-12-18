@@ -3,20 +3,25 @@ require '../config/koneksi.php';
 wajib_admin();
 cek_csrf();
 
-$id = (int)($_POST['id'] ?? 0);
+$petugasId = (int)($_POST['id'] ?? 0);
 $nama = trim($_POST['nama'] ?? '');
-$no_hp = trim($_POST['no_hp'] ?? '');
+$noHp = trim($_POST['no_hp'] ?? '');
 $alamat = trim($_POST['alamat'] ?? '');
 $status = ($_POST['status'] ?? 'Aktif') === 'Nonaktif' ? 'Nonaktif' : 'Aktif';
 
 if ($nama === '') {
     pesan('Nama petugas wajib diisi.', 'danger');
-    redirect($id ? 'edit.php?id=' . $id : 'tambah.php');
+    $targetUrl = $petugasId ? 'edit.php?id=' . $petugasId : 'tambah.php';
+    redirect($targetUrl);
 }
 
-if ($id > 0) {
-    $q = $pdo->prepare('UPDATE petugas SET nama=?, no_hp=?, alamat=?, status=? WHERE id=?');
-    $q->execute([$nama, $no_hp, $alamat, $status, $id]);
+if ($petugasId > 0) {
+    $sqlUpdate = 'UPDATE petugas
+                  SET nama = ?, no_hp = ?, alamat = ?, status = ?
+                  WHERE id = ?';
+    $stmt = $pdo->prepare($sqlUpdate);
+    $stmt->execute([$nama, $noHp, $alamat, $status, $petugasId]);
+
     pesan('Data petugas berhasil diperbarui.');
     redirect('index.php');
 }
@@ -30,21 +35,25 @@ if ($username === '' || strlen($username) < 4) {
     pesan('Username wajib diisi dan minimal 4 karakter.', 'danger');
     redirect('tambah.php');
 }
+
 if (strlen($password) < 6) {
     pesan('Password minimal 6 karakter.', 'danger');
     redirect('tambah.php');
 }
+
 if ($password !== $konfirmasi) {
     pesan('Konfirmasi password tidak sama.', 'danger');
     redirect('tambah.php');
 }
 
-$q = $pdo->prepare('SELECT COUNT(*) FROM petugas WHERE username = ?');
-$q->execute([$username]);
-$jumlah = (int)$q->fetchColumn();
-$q = $pdo->prepare('SELECT COUNT(*) FROM admins WHERE username = ?');
-$q->execute([$username]);
-$jumlah += (int)$q->fetchColumn();
+$stmtPetugas = $pdo->prepare('SELECT COUNT(*) FROM petugas WHERE username = ?');
+$stmtPetugas->execute([$username]);
+$jumlah = (int)$stmtPetugas->fetchColumn();
+
+$stmtAdmin = $pdo->prepare('SELECT COUNT(*) FROM admins WHERE username = ?');
+$stmtAdmin->execute([$username]);
+$jumlah += (int)$stmtAdmin->fetchColumn();
+
 if ($jumlah > 0) {
     pesan('Username sudah digunakan. Silakan gunakan username lain.', 'danger');
     redirect('tambah.php');
@@ -52,8 +61,11 @@ if ($jumlah > 0) {
 
 try {
     $hash = password_hash($password, PASSWORD_DEFAULT);
-    $q = $pdo->prepare("INSERT INTO petugas (nama, no_hp, alamat, status, username, password) VALUES (?, ?, ?, ?, ?, ?)");
-    $q->execute([$nama, $no_hp, $alamat, $status, $username, $hash]);
+    $sqlInsert = 'INSERT INTO petugas (nama, no_hp, alamat, status, username, password)
+                  VALUES (?, ?, ?, ?, ?, ?)';
+    $stmt = $pdo->prepare($sqlInsert);
+    $stmt->execute([$nama, $noHp, $alamat, $status, $username, $hash]);
+
     pesan('Petugas dan akun login berhasil dibuat. Berikan username dan password kepada petugas.');
     redirect('index.php');
 } catch (PDOException $e) {
